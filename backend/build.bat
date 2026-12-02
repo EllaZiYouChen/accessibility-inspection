@@ -6,7 +6,7 @@ g++ -std=c++17 -O2 -Wall ^
   -Iinclude ^
   src/main.cpp src/app.cpp src/http_server.cpp src/storage.cpp ^
   src/knowledge_base.cpp src/vision_api.cpp src/obstacle_classifier.cpp src/analyzer.cpp ^
-  -o build/a11y_server.exe -lws2_32 -lwsock32 -pthread
+  -o build/a11y_server.exe -lws2_32 -lwsock32 -lssl -lcrypto -pthread
 if errorlevel 1 (
   echo Build failed.
   exit /b 1

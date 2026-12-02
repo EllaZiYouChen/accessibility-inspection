@@ -8,6 +8,7 @@
 #define MKDIR(path) mkdir(path, 0777)
 #endif
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 
@@ -61,7 +62,13 @@ App::App(const std::string& baseDir, int port)
             }
         } catch (...) { /* 配置异常时回退默认值 */ }
     }
+    // 环境变量优先：A11Y_VISION_APIKEY（避免把真实密钥写进 config.json 误传到公开仓库）
+    {
+        const char* envKey = std::getenv("A11Y_VISION_APIKEY");
+        if (envKey && *envKey) apiKey = envKey;
+    }
     visionMode_ = mode;
+    visionModel_ = model;
     vision_.reset(VisionApiFactory::create(mode, endpoint, apiKey, model));
 
     std::string knowledgePath = baseDir_ + "/data/knowledge_base.json";
@@ -97,6 +104,7 @@ HttpResponse App::handleGet(const HttpRequest& req) {
         mjson::Json j = mjson::Json::object();
         j["ok"] = true;
         j["visionMode"] = visionMode_;
+        j["visionModel"] = visionModel_;
         j["knowledgeCount"] = static_cast<int>(knowledge_.rules().size());
         j["obstacleCount"] = static_cast<int>(classifier_.categories().size());
         return HttpResponse::json(200, j.dump());

@@ -46,6 +46,7 @@ AnalysisOutput Analyzer::analyze(const VisionResult& vision,
         issue.measuredValue = detection.measuredValue;
         issue.unit = detection.unit;
         issue.standardValue = rule->threshold;
+        issue.comparison = rule->comparison;
         issue.standardText = rule->standard;
         issue.source = rule->source;
         issue.suggestion = rule->suggestion;

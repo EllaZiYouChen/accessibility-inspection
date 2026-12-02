@@ -11,6 +11,7 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
+find_package(OpenSSL REQUIRED)
 
 add_executable(a11y_server
     src/main.cpp
@@ -24,7 +25,7 @@ add_executable(a11y_server
 )
 
 target_include_directories(a11y_server PRIVATE include)
-target_link_libraries(a11y_server PRIVATE Threads::Threads)
+target_link_libraries(a11y_server PRIVATE Threads::Threads OpenSSL::SSL OpenSSL::Crypto)
 
 if(WIN32)
     target_link_libraries(a11y_server PRIVATE ws2_32)

@@ -24,10 +24,13 @@ function formatValue(value, unit) {
   return Number(value).toFixed(digits) + (unit || '');
 }
 
-function formatStandard(value, unit) {
+function formatStandard(value, unit, comparison) {
+  // comparison: 'lte'（上限型 ≤）/ 'gte'（下限型 ≥）
   if (unit === '高:水平') return '≤ 1 : ' + (1 / value).toFixed(0);
   if (unit === '占用比例') return '≤ ' + (value * 100).toFixed(0) + '%';
-  return '≥ ' + Number(value).toFixed(2) + (unit || '');
+  const cmp = comparison || 'gte';
+  const digits = Math.abs(value) < 1 ? 3 : 2;
+  return (cmp === 'lte' ? '≤ ' : '≥ ') + Number(value).toFixed(digits) + (unit || '');
 }
 
 function distanceText(lat1, lng1, lat2, lng2) {

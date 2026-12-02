@@ -20,7 +20,7 @@ Page({
     const issues = (inspection.issues || []).map(i => Object.assign({}, i, {
       severityLabel: util.severityText[i.severity] || i.severity,
       measuredText: util.formatValue(i.measuredValue, i.unit),
-      standardLabel: util.formatStandard(i.standardValue, i.unit)
+      standardLabel: util.formatStandard(i.standardValue, i.unit, i.comparison)
     }));
     const boxes = issues.map(i => ({
       style: 'left:' + (i.x * 100).toFixed(1) + '%;top:' + (i.y * 100).toFixed(1) +
@@ -36,11 +36,19 @@ Page({
       scoreLevel: score >= 80 ? 'good' : (score >= 50 ? 'warn' : 'bad'),
       offlineMode: api.isOffline()
     });
-    api.getConfig().then(cfg => this.setData({
-      visionMode: api.isOffline()
-        ? '离线演示引擎（内置规范库比对）'
-        : (cfg.visionMode === 'mock' ? '模拟识别（无需密钥）' : '视觉大模型 API')
-    })).catch(() => {});
+    api.getConfig().then(cfg => {
+      let modeText = '';
+      if (api.isOffline()) {
+        modeText = '离线演示引擎（内置规范库比对）';
+      } else if (cfg.visionMode === 'mock') {
+        modeText = '模拟识别（无需密钥）';
+      } else {
+        // 真实视觉大模型：显示具体模型名，让使用者一目了然
+        const model = cfg.visionModel || '视觉大模型';
+        modeText = '视觉大模型 · ' + model;
+      }
+      this.setData({ visionMode: modeText });
+    }).catch(() => {});
   },
 
   goDetail(e) {

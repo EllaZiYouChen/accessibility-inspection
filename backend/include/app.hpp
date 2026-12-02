@@ -31,6 +31,7 @@ private:
     std::unique_ptr<VisionApi> vision_;
     Analyzer analyzer_;
     std::string visionMode_;
+    std::string visionModel_;
 };
 
 } // namespace a11y

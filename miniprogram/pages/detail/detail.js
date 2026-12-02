@@ -29,7 +29,7 @@ Page({
           statusLabel: util.statusText[i.status] || i.status,
           timeText: util.formatTime(i.createdAt),
           measuredText: util.formatValue(i.measuredValue, i.unit),
-          standardLabel: util.formatStandard(i.standardValue, i.unit)
+          standardLabel: util.formatStandard(i.standardValue, i.unit, i.comparison)
         }),
         center,
         markers: [{ id: 1, latitude: i.latitude, longitude: i.longitude, title: i.title }]

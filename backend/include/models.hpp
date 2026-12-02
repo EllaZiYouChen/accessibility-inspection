@@ -73,6 +73,7 @@ struct Issue {
     double measuredValue = 0;
     std::string unit;
     double standardValue = 0;
+    std::string comparison;   // lte（上限型 ≤）/ gte（下限型 ≥），用于前端正确显示"规范要求"
     std::string standardText;
     std::string source;
     std::string suggestion;
@@ -103,6 +104,7 @@ struct Issue {
         j["measuredValue"] = measuredValue;
         j["unit"] = unit;
         j["standardValue"] = standardValue;
+        j["comparison"] = comparison;
         j["standardText"] = standardText;
         j["source"] = source;
         j["suggestion"] = suggestion;
@@ -153,6 +155,7 @@ struct Issue {
         i.measuredValue = j.getNumber("measuredValue");
         i.unit = j.getString("unit");
         i.standardValue = j.getNumber("standardValue");
+        i.comparison = j.getString("comparison");
         i.standardText = j.getString("standardText");
         i.source = j.getString("source");
         i.suggestion = j.getString("suggestion");

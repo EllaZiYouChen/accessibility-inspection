@@ -1,7 +1,7 @@
 // 离线演示数据层
 // 用途：体验版 / 正式版没有可访问的公网 HTTPS 后端时，小程序仍能完整演示
 // 数据保存在本机 Storage，反馈、状态流转、新提交的体检结果都会保留。
-const STORAGE_KEY = 'a11y_demo_state_v1';
+const STORAGE_KEY = 'a11y_demo_state_v2'; // v2：种子数据与识别结果带 comparison 字段
 
 const KNOWLEDGE_SOURCE = 'GB 50763-2012《无障碍设计规范》及常用工程实践（演示版，请以最新正式规范为准）';
 
@@ -68,12 +68,12 @@ const PRESETS = [
 ];
 
 const SEED = [
-  ['入口坡道坡度不达标', '坡道', '坡道坡度超标', 'high', '市民服务中心 东门', '东城区东侧路1号', 0.118, 0.0833, '高:水平', '按1:12重新铺设坡道，每升高1m配置12m水平长度。', 'pending', 6, 0.0009, 0.0011],
-  ['无障碍卫生间门宽不足', '卫生间', '通行净宽不足', 'high', '市民服务中心 一层无障碍卫生间', '东城区东侧路1号 一层东侧', 0.72, 0.80, 'm', '门洞净宽拓宽至≥0.80m，改为外开或平移门。', 'processing', 3, 0.0007, 0.0014],
-  ['走廊被清洁车占用', '通道', '占用堵塞', 'high', '市民服务中心 二层走廊', '东城区东侧路1号 二层西侧', 0.38, 0.10, '占用比例', '立即移除占用物，设置禁放标识并纳入每日巡查。', 'pending', 9, 0.0011, 0.0008],
-  ['电梯厅回转空间不足', '通道', '回转空间不足', 'medium', '市民服务中心 电梯厅', '东城区东侧路1号 一层中庭', 1.30, 1.50, 'm', '清空直径1.50m回转区，调整宣传展架位置。', 'resolved', 4, 0.0004, 0.0017],
-  ['门槛高差未坡化', '出入口', '地面高差', 'high', '社区医院 门诊入口', '东城区社区卫生服务中心', 0.035, 0.015, 'm', '拆除门槛或做1:12缓坡，坡面做防滑处理。', 'pending', 5, -0.0009, -0.0012],
-  ['坡道扶手高度偏低', '扶手', '扶手缺失或高度不当', 'low', '社区医院 无障碍坡道', '东城区社区卫生服务中心 西门', 0.78, 0.85, 'm', '上层扶手调至0.85m～0.90m，增设0.65m下层扶手。', 'pending', 1, -0.0011, -0.0009]
+  ['入口坡道坡度不达标', '坡道', '坡道坡度超标', 'high', '市民服务中心 东门', '东城区东侧路1号', 0.118, 0.0833, '高:水平', '按1:12重新铺设坡道，每升高1m配置12m水平长度。', 'pending', 6, 0.0009, 0.0011, 'lte'],
+  ['无障碍卫生间门宽不足', '卫生间', '通行净宽不足', 'high', '市民服务中心 一层无障碍卫生间', '东城区东侧路1号 一层东侧', 0.72, 0.80, 'm', '门洞净宽拓宽至≥0.80m，改为外开或平移门。', 'processing', 3, 0.0007, 0.0014, 'gte'],
+  ['走廊被清洁车占用', '通道', '占用堵塞', 'high', '市民服务中心 二层走廊', '东城区东侧路1号 二层西侧', 0.38, 0.10, '占用比例', '立即移除占用物，设置禁放标识并纳入每日巡查。', 'pending', 9, 0.0011, 0.0008, 'lte'],
+  ['电梯厅回转空间不足', '通道', '回转空间不足', 'medium', '市民服务中心 电梯厅', '东城区东侧路1号 一层中庭', 1.30, 1.50, 'm', '清空直径1.50m回转区，调整宣传展架位置。', 'resolved', 4, 0.0004, 0.0017, 'gte'],
+  ['门槛高差未坡化', '出入口', '地面高差', 'high', '社区医院 门诊入口', '东城区社区卫生服务中心', 0.035, 0.015, 'm', '拆除门槛或做1:12缓坡，坡面做防滑处理。', 'pending', 5, -0.0009, -0.0012, 'lte'],
+  ['坡道扶手高度偏低', '扶手', '扶手缺失或高度不当', 'low', '社区医院 无障碍坡道', '东城区社区卫生服务中心 西门', 0.78, 0.85, 'm', '上层扶手调至0.85m～0.90m，增设0.65m下层扶手。', 'pending', 1, -0.0011, -0.0009, 'gte']
 ];
 
 function domainOf(name) {
@@ -111,6 +111,7 @@ function seedIssues() {
     measuredValue: s[6],
     unit: s[8],
     standardValue: s[7],
+    comparison: s[14] || 'gte',
     standardText: '应符合无障碍规范要求',
     source: 'GB 50763-2012',
     suggestion: s[9],
@@ -210,6 +211,7 @@ function analyze(payload) {
       measuredValue: value,
       unit: unit,
       standardValue: rule.threshold,
+      comparison: rule.comparison,
       standardText: rule.standard,
       source: rule.source,
       suggestion: rule.suggestion,
@@ -329,7 +331,7 @@ function handle(path, method, data) {
     return { ok: true, service: '无障碍设施体检（离线演示模式）', version: '1.0.0', visionMode: 'mock', time: isoLocal() };
   }
   if (clean === '/api/config') {
-    return { ok: true, visionMode: 'mock', knowledgeCount: RULES.length, obstacleCount: OBSTACLES.length, offlineMode: true };
+    return { ok: true, visionMode: 'mock', visionModel: 'demo-local', knowledgeCount: RULES.length, obstacleCount: OBSTACLES.length, offlineMode: true };
   }
   if (clean === '/api/knowledge') {
     return { total: RULES.length, source: KNOWLEDGE_SOURCE, rules: RULES };

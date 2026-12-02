@@ -1,0 +1,13 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080
+  },
+  "vision": {
+    "mode": "mock",
+    "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "apiKey": "",
+    "model": "qwen-vl-plus"
+  },
+  "notes": "复制本文件为同目录 config.json 后使用。mode=mock 本地模拟识别（无需密钥）；mode=http 调用 OpenAI 兼容视觉大模型（endpoint 自动补 /chat/completions）。apiKey 推荐留空并通过环境变量 A11Y_VISION_APIKEY 注入，防止密钥泄露；model 按所开通的视觉模型修改（如 qwen-vl-plus / qwen-vl-max / glm-4v）。"
+}

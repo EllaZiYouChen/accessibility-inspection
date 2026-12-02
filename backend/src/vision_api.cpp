@@ -1,5 +1,6 @@
 #include "vision_api.hpp"
 #include "utils.hpp"
+#include <cstdlib>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -11,6 +12,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #endif
+// HTTPS 支持（TLS）：链接 OpenSSL
+#include <openssl/ssl.h>
+#include <openssl/err.h>
 #include <map>
 #include <sstream>
 
@@ -126,15 +130,86 @@ bool parseUrl(const std::string& url, std::string& scheme, std::string& host, in
     return !host.empty();
 }
 
+// 临时保存 SSL_CTX（在请求生命周期内）
+SSL_CTX* sslCtxStore = nullptr;
+
+// 还原 chunked 编码的响应体
+std::string dechunk(const std::string& in) {
+    std::string out;
+    std::size_t pos = 0;
+    while (pos < in.size()) {
+        std::size_t lineEnd = in.find("\r\n", pos);
+        if (lineEnd == std::string::npos) break;
+        std::string sizeHex = in.substr(pos, lineEnd - pos);
+        // 去掉可能的分块扩展（;xxx）
+        std::size_t semi = sizeHex.find(';');
+        if (semi != std::string::npos) sizeHex = sizeHex.substr(0, semi);
+        unsigned long long chunkSize = 0;
+        try { chunkSize = std::stoull(sizeHex, nullptr, 16); } catch (...) { break; }
+        if (chunkSize == 0) break;
+        pos = lineEnd + 2;
+        if (pos + chunkSize > in.size()) chunkSize = in.size() - pos;
+        out.append(in.substr(pos, chunkSize));
+        pos += chunkSize + 2; // 跳过块尾 CRLF
+    }
+    return out;
+}
+
+bool sendAllFd(
+#ifdef _WIN32
+    SOCKET fd,
+#else
+    int fd,
+#endif
+    SSL* ssl, const std::string& data) {
+    std::size_t sent = 0;
+    while (sent < data.size()) {
+        int n;
+        if (ssl) n = SSL_write(ssl, data.data() + sent, static_cast<int>(data.size() - sent));
+        else {
+#ifdef _WIN32
+            n = send(fd, data.data() + sent, static_cast<int>(data.size() - sent), 0);
+#else
+            n = static_cast<int>(send(fd, data.data() + sent, data.size() - sent, 0));
+#endif
+        }
+        if (n <= 0) return false;
+        sent += static_cast<std::size_t>(n);
+    }
+    return true;
+}
+
+std::string recvAllFd(
+#ifdef _WIN32
+    SOCKET fd,
+#else
+    int fd,
+#endif
+    SSL* ssl) {
+    std::string response;
+    char buffer[16384];
+    while (true) {
+        int n;
+        if (ssl) n = SSL_read(ssl, buffer, sizeof(buffer));
+        else {
+#ifdef _WIN32
+            n = recv(fd, buffer, sizeof(buffer), 0);
+#else
+            n = static_cast<int>(recv(fd, buffer, sizeof(buffer), 0));
+#endif
+        }
+        if (n <= 0) break;
+        response.append(buffer, static_cast<std::size_t>(n));
+    }
+    return response;
+}
+
 bool httpPost(const std::string& url, const std::string& apiKey,
               const std::string& body, std::string& out) {
     std::string scheme, host, path;
     int port = 80;
     if (!parseUrl(url, scheme, host, port, path)) return false;
-    if (scheme != "http") {
-        out = "当前构建未启用 TLS，请将 endpoint 配置为 http:// 地址（例如本地模型代理）";
-        return false;
-    }
+    bool isTls = scheme == "https";
 #ifdef _WIN32
     WSADATA wsaData;
     WSAStartup(MAKEWORD(2, 2), &wsaData);
@@ -152,7 +227,15 @@ bool httpPost(const std::string& url, const std::string& apiKey,
     int fd = -1;
 #endif
     for (addrinfo* p = result; p != nullptr; p = p->ai_next) {
-        fd = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+        fd = socket(p->ai_family, p->ai_protocol ? p->ai_protocol : p->ai_socktype, 0);
+        if (p->ai_protocol == 0) {
+#ifdef _WIN32
+            closesocket(fd);
+#else
+            close(fd);
+#endif
+            fd = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+        }
 #ifdef _WIN32
         if (fd == INVALID_SOCKET) continue;
 #else
@@ -161,12 +244,9 @@ bool httpPost(const std::string& url, const std::string& apiKey,
         if (connect(fd, p->ai_addr, static_cast<int>(p->ai_addrlen)) == 0) break;
 #ifdef _WIN32
         closesocket(fd);
-#else
-        close(fd);
-#endif
-#ifdef _WIN32
         fd = INVALID_SOCKET;
 #else
+        close(fd);
         fd = -1;
 #endif
     }
@@ -177,34 +257,58 @@ bool httpPost(const std::string& url, const std::string& apiKey,
     if (fd < 0) return false;
 #endif
 
+    // TLS 握手（HTTPS）
+    SSL* ssl = nullptr;
+    if (isTls) {
+        static bool sslInited = false;
+        if (!sslInited) { SSL_library_init(); SSL_load_error_strings(); sslInited = true; }
+        const SSL_METHOD* method = TLS_client_method();
+        SSL_CTX* ctx = SSL_CTX_new(method);
+        if (!ctx) {
+#ifdef _WIN32
+            closesocket(fd);
+#else
+            close(fd);
+#endif
+            out = "OpenSSL CTX 初始化失败";
+            return false;
+        }
+        ssl = SSL_new(ctx);
+        SSL_set_fd(ssl, static_cast<int>(fd));
+        SSL_set_tlsext_host_name(ssl, host.c_str());
+        if (SSL_connect(ssl) <= 0) {
+            SSL_free(ssl);
+            SSL_CTX_free(ctx);
+#ifdef _WIN32
+            closesocket(fd);
+#else
+            close(fd);
+#endif
+            out = "TLS 握手失败：" + std::to_string(ERR_get_error());
+            return false;
+        }
+        sslCtxStore = ctx; // 保存到文件级变量，响应结束后释放
+    }
+
     std::string request =
         "POST " + path + " HTTP/1.1\r\n"
-        "Host: " + host + ":" + portStr + "\r\n"
+        "Host: " + host + "\r\n"
         "Content-Type: application/json; charset=utf-8\r\n"
         "Authorization: Bearer " + apiKey + "\r\n"
         "Connection: close\r\n"
         "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
-    std::size_t sent = 0;
-    while (sent < request.size()) {
+    if (!sendAllFd(fd, ssl, request)) {
+        if (ssl) { SSL_free(ssl); SSL_CTX_free(sslCtxStore); sslCtxStore = nullptr; }
 #ifdef _WIN32
-        int n = send(fd, request.data() + sent, static_cast<int>(request.size() - sent), 0);
+        closesocket(fd); WSACleanup();
 #else
-        ssize_t n = send(fd, request.data() + sent, request.size() - sent, 0);
+        close(fd);
 #endif
-        if (n <= 0) break;
-        sent += static_cast<std::size_t>(n);
+        out = "发送请求失败";
+        return false;
     }
-    std::string response;
-    char buffer[8192];
-    while (true) {
-#ifdef _WIN32
-        int n = recv(fd, buffer, sizeof(buffer), 0);
-#else
-        ssize_t n = recv(fd, buffer, sizeof(buffer), 0);
-#endif
-        if (n <= 0) break;
-        response.append(buffer, static_cast<std::size_t>(n));
-    }
+    std::string response = recvAllFd(fd, ssl);
+    if (ssl) { SSL_free(ssl); SSL_CTX_free(sslCtxStore); sslCtxStore = nullptr; }
 #ifdef _WIN32
     closesocket(fd);
     WSACleanup();
@@ -214,6 +318,12 @@ bool httpPost(const std::string& url, const std::string& apiKey,
     std::size_t split = response.find("\r\n\r\n");
     if (split == std::string::npos) return false;
     out = response.substr(split + 4);
+    // 处理 chunked 编码：拼接分块内容
+    if (response.find("Transfer-Encoding: chunked") != std::string::npos ||
+        response.find("transfer-encoding: chunked") != std::string::npos ||
+        response.find("Transfer-encoding: chunked") != std::string::npos) {
+        out = dechunk(out);
+    }
     return true;
 }
 
@@ -228,37 +338,106 @@ VisionResult HttpVisionApi::recognize(const std::string& imageBase64,
         result.error = "未配置视觉大模型 endpoint";
         return result;
     }
-    mjson::Json prompt = mjson::Json::object();
-    prompt["sceneType"] = sceneType;
-    prompt["fileName"] = fileName;
-    prompt["task"] = "识别图中的无障碍隐患，输出每个目标的标签、归一化框、可估算的尺寸及单位";
+    // 拼接 OpenAI 兼容地址：/v1 或 /compatible-mode/v1 结尾时自动补 /chat/completions
+    std::string url = endpoint_;
+    while (url.size() && url.back() == '/') url.pop_back();
+    if (url.rfind("/chat/completions") != url.size() - std::string("/chat/completions").size()) {
+        url += "/chat/completions";
+    }
+
+    // 提示词：任务说明 + 规范规则 + 严格 JSON 输出要求
     mjson::Json rulesArr = mjson::Json::array();
     for (const auto& r : rules) {
         mjson::Json item = mjson::Json::object();
         item["metricKey"] = r.metricKey;
+        item["name"] = r.name;
         item["observation"] = r.observation;
         item["standard"] = r.standard;
         item["unit"] = r.unit;
         rulesArr.push_back(item);
     }
-    prompt["rules"] = rulesArr;
+    mjson::Json taskObj = mjson::Json::object();
+    taskObj["sceneType"] = sceneType;
+    taskObj["fileName"] = fileName;
+    taskObj["task"] = "识别图中的无障碍隐患：对每个可观测目标给出标签 label、规范指标键 metricKey、估算值 measuredValue、单位 unit、置信度 confidence(0~1)、归一化框 box{x,y,w,h}（相对全图 0~1）以及说明 note。只输出 JSON。";
+    taskObj["rules"] = rulesArr;
+    taskObj["outputFormat"] = "{\"detections\":[{\"label\":\"\",\"metricKey\":\"\",\"measuredValue\":0,\"unit\":\"\",\"confidence\":0.9,\"box\":{\"x\":0,\"y\":0,\"w\":0,\"h\":0},\"note\":\"\"}],\"text\":\"总结\"}";
+
+    std::string promptText =
+        std::string("你是无障碍设施体检专家。") + taskObj.dump() +
+        "\n请严格只输出一个 JSON 对象（不要 markdown 代码块、不要解释文字），格式为：" +
+        std::string(taskObj.getString("outputFormat"));
+
+    // OpenAI 兼容多模态请求体
+    mjson::Json contentArr = mjson::Json::array();
+    mjson::Json imgUrl = mjson::Json::object();
+    imgUrl["url"] = "data:image/png;base64," + imageBase64;
+    mjson::Json imgPart = mjson::Json::object();
+    imgPart["type"] = "image_url";
+    imgPart["image_url"] = imgUrl;
+    contentArr.push_back(imgPart);
+    mjson::Json textPart = mjson::Json::object();
+    textPart["type"] = "text";
+    textPart["text"] = promptText;
+    contentArr.push_back(textPart);
+
+    mjson::Json message = mjson::Json::object();
+    message["role"] = "user";
+    message["content"] = contentArr;
+    mjson::Json messages = mjson::Json::array();
+    messages.push_back(message);
 
     mjson::Json body = mjson::Json::object();
     body["model"] = model_;
-    body["image"] = imageBase64;
-    body["prompt"] = prompt.dump();
+    body["messages"] = messages;
     body["temperature"] = 0.2;
 
     std::string responseBody;
-    if (!httpPost(endpoint_, apiKey_, body.dump(), responseBody)) {
+    if (!httpPost(url, apiKey_, body.dump(), responseBody)) {
         result.error = "调用视觉大模型失败：" + (responseBody.empty() ? "网络错误" : responseBody);
         return result;
     }
+
     try {
         mjson::Json j = mjson::Json::parse(responseBody);
-        result.rawText = j.getString("text");
-        if (j.has("detections")) {
-            for (const auto& d : j["detections"].asArray()) {
+        // OpenAI 格式错误响应
+        if (j.has("error")) {
+            std::string errMsg = j["error"].getString("message");
+            if (errMsg.empty()) errMsg = j["error"].dump();
+            result.error = "模型返回错误：" + errMsg;
+            return result;
+        }
+        // 取 choices[0].message.content
+        std::string content;
+        if (j.has("choices") && j["choices"].asArray().size() > 0) {
+            const mjson::Json& choice0 = j["choices"].asArray()[0];
+            if (choice0.has("message")) {
+                const mjson::Json& msg = choice0["message"];
+                if (msg.has("content")) {
+                    if (msg["content"].isString()) content = msg["content"].asString();
+                    else content = msg["content"].dump();
+                }
+            }
+        }
+        if (content.empty()) {
+            result.error = "模型响应中未找到 choices[0].message.content：" + responseBody.substr(0, 300);
+            return result;
+        }
+
+        // 从 content 中提取 JSON（容忍 markdown 代码块包裹）
+        std::size_t start = content.find('{');
+        std::size_t end = content.rfind('}');
+        if (start == std::string::npos || end == std::string::npos || end <= start) {
+            // 没有 JSON，则把内容当作纯文本总结
+            result.rawText = content;
+            result.success = true;
+            return result;
+        }
+        std::string jsonText = content.substr(start, end - start + 1);
+        mjson::Json parsed = mjson::Json::parse(jsonText);
+        if (parsed.has("text")) result.rawText = parsed.getString("text");
+        if (parsed.has("detections")) {
+            for (const auto& d : parsed["detections"].asArray()) {
                 VisionDetection item;
                 item.label = d.getString("label");
                 item.metricKey = d.getString("metricKey");
@@ -276,9 +455,9 @@ VisionResult HttpVisionApi::recognize(const std::string& imageBase64,
             }
         }
         result.success = !result.detections.empty() || !result.rawText.empty();
-        if (!result.success) result.error = "模型响应中未包含 detections 或 text";
+        if (!result.success) result.error = "模型内容中未包含 detections 或 text";
     } catch (const std::exception& e) {
-        result.error = std::string("解析模型响应失败：") + e.what();
+        result.error = std::string("解析模型响应失败：") + e.what() + "；原始响应前 300 字：" + responseBody.substr(0, 300);
     }
     return result;
 }
