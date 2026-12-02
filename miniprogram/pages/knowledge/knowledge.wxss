@@ -1,0 +1,7 @@
+.note { margin-bottom: 16rpx; padding: 0 6rpx; }
+.rule { padding: 18rpx 0; border-bottom: 2rpx solid var(--line); }
+.rule:last-child { border-bottom: none; }
+.rule-detail { background: #F6FAF9; border-radius: 12rpx; padding: 16rpx; margin-top: 14rpx; }
+.expand-tip { margin-top: 8rpx; text-align: right; }
+.suggestion { font-size: 26rpx; color: var(--primary); margin-top: 12rpx; }
+.obstacle .code { margin-top: 10rpx; }

@@ -1,0 +1,20 @@
+# === 编译产物 / 生成文件（不入库） ===
+backend/build/
+backend/*.exe
+
+# === 运行期数据（含用户上传与演示数据，不入库） ===
+backend/data/store.json
+backend/data/uploads/
+
+# === 微信开发者工具本地私有配置（含个人调试设置，不入库） ===
+miniprogram/project.private.config.json
+
+# === 系统 / 编辑器 ===
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+
+# === 本机编译临时文件 ===
+*.o
+*.obj

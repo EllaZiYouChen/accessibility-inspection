@@ -1,0 +1,80 @@
+<view class="page">
+  <view class="hero">
+    <view class="hero-badge">无障碍 · 全民监督</view>
+    <view class="hero-title">拍照传图，给无障碍设施做体检</view>
+    <view class="hero-desc">识别坡道坡度、门宽不足、门槛高差、回转空间不够等隐患，自动给出整改尺寸建议，并同步到平台推动解决。</view>
+    <button class="btn btn-primary hero-btn" bindtap="goInspect">📷 立即拍照 / 传图体检</button>
+    <view class="hero-foot">当前使用者：{{userName}} · 拍摄地点即问题地点</view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="card-title">平台问题概览</view>
+      <view class="muted small">实时</view>
+    </view>
+    <view wx:if="{{stats}}" class="stat-grid">
+      <view class="stat-item">
+        <view class="stat-num">{{stats.total}}</view>
+        <view class="muted small">累计问题</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-num danger">{{stats.pending}}</view>
+        <view class="muted small">待处理</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-num warning">{{stats.processing}}</view>
+        <view class="muted small">处理中</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-num success">{{stats.resolved}}</view>
+        <view class="muted small">已解决</view>
+      </view>
+    </view>
+    <view wx:else class="muted">正在加载统计…</view>
+    <view wx:if="{{stats}}" class="muted small stat-foot">已有 {{stats.confirmTotal}} 次“我也遇到了”确认 · {{stats.inspections}} 次智能体检</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">快捷入口</view>
+    <view class="quick-grid">
+      <view class="quick-item" bindtap="goIssues">
+        <view class="quick-icon">🗺</view>
+        <view>附近问题地图</view>
+      </view>
+      <view class="quick-item" bindtap="goReports">
+        <view class="quick-icon">📋</view>
+        <view>我的上报</view>
+      </view>
+      <view class="quick-item" bindtap="goStaff">
+        <view class="quick-icon">🛠</view>
+        <view>工作人员工作台</view>
+      </view>
+      <view class="quick-item" bindtap="goKnowledge">
+        <view class="quick-icon">📐</view>
+        <view>规范知识库</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="card-title">最新待处理问题</view>
+      <view class="muted small" bindtap="goIssues">查看全部 ›</view>
+    </view>
+    <view wx:if="{{recent.length === 0}}" class="empty small">暂无待处理问题</view>
+    <view wx:for="{{recent}}" wx:key="id" class="recent-item" data-id="{{item.id}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="bold">{{item.title}}</view>
+        <view class="tag tag-{{item.severity}}">{{item.severity === 'high' ? '高风险' : (item.severity === 'medium' ? '中风险' : '低风险')}}</view>
+      </view>
+      <view class="muted small">📍 {{item.locationName || '未命名地点'}} · {{item.obstacleType}}</view>
+    </view>
+  </view>
+
+  <view class="notice">
+    <view class="bold">使用说明</view>
+    <view class="small">1. 选择照片或现场拍摄，标记地点后提交；</view>
+    <view class="small">2. C++ 识别服务结合视觉模型与无障碍规范给出隐患和整改尺寸；</view>
+    <view class="small">3. 同一地点的问题汇总到地图，工作人员可接单处理，处理结果对所有用户可见。</view>
+  </view>
+</view>

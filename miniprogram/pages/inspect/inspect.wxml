@@ -1,0 +1,59 @@
+<view class="page">
+  <view class="card">
+    <view class="card-title">1. 选择体检场景</view>
+    <view class="scene-chips">
+      <view wx:for="{{sceneOptions}}" wx:key="value"
+            class="scene-chip {{sceneIndex === index ? 'active' : ''}}"
+            data-index="{{index}}" bindtap="onSceneChange">{{item.label}}</view>
+    </view>
+    <view class="muted small">场景会影响识别重点：例如卫生间场景优先检查净宽、净深与回转空间。</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">2. 上传平面图或现场照片</view>
+    <view class="image-box" bindtap="chooseImage">
+      <image wx:if="{{imagePath}}" src="{{imagePath}}" mode="aspectFit" class="preview" />
+      <view wx:elif="{{isDemo}}" class="demo-image">
+        <view class="demo-icon">🖼</view>
+        <view>演示图片已就绪</view>
+        <view class="muted small">点击可更换为真实照片</view>
+      </view>
+      <view wx:else class="image-placeholder">
+        <view class="placeholder-icon">📷</view>
+        <view class="bold">点击拍照 / 从相册选择</view>
+        <view class="muted small">支持现场实拍图与平面图</view>
+      </view>
+    </view>
+    <view class="row gap" style="margin-top:18rpx">
+      <button class="btn btn-ghost flex-1" bindtap="chooseImage">重新选择</button>
+      <button class="btn btn-outline flex-1" bindtap="useDemo">使用演示图</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">3. 标记问题地点</view>
+    <view class="location-box">
+      <view class="row">
+        <view class="location-pin">📍</view>
+        <view class="flex-1">
+          <view class="bold">{{location.name || '尚未标记地点'}}</view>
+          <view class="muted small">{{location.address || '在哪里拍的，就标记在哪里，便于工作人员找到'}}</view>
+        </view>
+      </view>
+    </view>
+    <view class="row gap" style="margin-top:18rpx">
+      <button class="btn btn-ghost flex-1" bindtap="chooseLocation">🗺 地图选点</button>
+      <button class="btn btn-outline flex-1" bindtap="getLocation">🎯 当前位置</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">4. 上报人（选填）</view>
+    <input class="input" placeholder="如：居民小林 / 巡查员老王" value="{{reporter}}" bindinput="onReporterInput" />
+  </view>
+
+  <button class="btn btn-primary btn-block submit-btn" loading="{{submitting}}" bindtap="submit">
+    提交体检并识别隐患
+  </button>
+  <view class="muted small tip">提交后 AI 会结合无障碍规范知识库给出潜在隐患与整改尺寸建议，结果自动汇总到平台问题地图。</view>
+</view>

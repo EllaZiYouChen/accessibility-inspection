@@ -1,0 +1,81 @@
+<view wx:if="{{issue}}" class="page">
+  <view class="card">
+    <view class="row-between">
+      <view class="card-title">{{issue.title}}</view>
+      <view class="tag tag-{{issue.status}}">{{issue.statusLabel}}</view>
+    </view>
+    <view class="row gap-sm wrap">
+      <view class="tag tag-{{issue.severity}}">{{issue.severityLabel}}</view>
+      <view class="tag tag-plain">{{issue.category}}</view>
+      <view class="tag tag-plain">归类：{{issue.obstacleType}}</view>
+      <view class="tag tag-plain">{{issue.obstacleDomain}}</view>
+    </view>
+    <view class="divider"></view>
+    <view class="metric"><view class="metric-label">识别估算值</view><view class="metric-value danger-text">{{issue.measuredText}}</view></view>
+    <view class="metric"><view class="metric-label">规范限值</view><view class="metric-value">{{issue.standardLabel}}</view></view>
+    <view class="metric"><view class="metric-label">规范出处</view><view class="metric-value">{{issue.source}}</view></view>
+    <view class="metric"><view class="metric-label">上报时间</view><view class="metric-value">{{issue.timeText}} · {{issue.reporter}}</view></view>
+    <view class="suggestion">{{issue.suggestion}}</view>
+    <view class="muted small">现场描述：{{issue.description}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">问题位置</view>
+    <view class="map-wrap">
+      <map class="map" latitude="{{center.latitude}}" longitude="{{center.longitude}}"
+           markers="{{markers}}" scale="17" enable-scroll></map>
+    </view>
+    <view class="bold" style="margin-top:16rpx">📍 {{issue.locationName || '未命名地点'}}</view>
+    <view class="muted small">{{issue.address || '暂无详细地址'}}</view>
+    <button class="btn btn-outline btn-block" style="margin-top:18rpx" bindtap="openMap">打开地图导航到这里</button>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="card-title">大家反馈（{{issue.feedbacks.length}}）</view>
+      <view class="muted small">{{issue.confirmCount}} 人确认遇到</view>
+    </view>
+    <view wx:if="{{issue.feedbacks.length === 0}}" class="muted small">暂无反馈，成为第一个反馈的人吧。</view>
+    <view wx:for="{{issue.feedbacks}}" wx:key="id" class="feedback-item">
+      <view class="row-between">
+        <view class="bold small">{{item.user}}</view>
+        <view class="muted small">{{item.type === 'confirm' ? '确认遇到' : (item.type === 'resolve' ? '处理记录' : '补充描述')}}</view>
+      </view>
+      <view class="small">{{item.content}}</view>
+      <view wx:if="{{item.images.length > 0}}" class="img-grid">
+        <image wx:for="{{item.images}}" wx:for-item="img" wx:key="*this" wx:for-index="iidx"
+               class="img-thumb" src="{{img}}" mode="aspectFill"
+               data-fidx="{{index}}" data-index="{{iidx}}" bindtap="previewIssueImage" />
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">我要反馈</view>
+    <textarea class="textarea" placeholder="补充现场情况，例如通道被什么物品挡住、发生频率等" value="{{comment}}" bindinput="onCommentInput" />
+    <view class="img-grid" style="margin-top:16rpx">
+      <view wx:for="{{feedbackImages}}" wx:key="*this" class="img-cell">
+        <image class="img-thumb" src="{{item}}" mode="aspectFill" data-index="{{index}}" bindtap="previewFeedbackImage" />
+        <view class="img-remove" data-index="{{index}}" bindtap="removeFeedbackImage">×</view>
+      </view>
+      <view wx:if="{{feedbackImages.length < 9}}" class="img-add" bindtap="chooseFeedbackImage">＋<view class="img-add-label">添加图片</view></view>
+    </view>
+    <view class="row gap" style="margin-top:16rpx">
+      <button class="btn btn-danger flex-1" data-type="confirm" bindtap="sendFeedback">我也遇到了（+1）</button>
+      <button class="btn btn-primary flex-1" data-type="comment" bindtap="sendFeedback">提交描述</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">工作人员处理</view>
+    <view class="muted small">状态变更会同步到平台地图，所有用户可见。</view>
+    <view class="row gap" style="margin-top:16rpx">
+      <button class="btn btn-ghost flex-1" data-status="processing" bindtap="changeStatus">接单处理</button>
+      <button class="btn btn-outline flex-1" data-status="resolved" bindtap="changeStatus">标记已解决</button>
+    </view>
+  </view>
+</view>
+
+<view wx:else class="empty">
+  <view class="empty-title">问题不存在或加载失败</view>
+</view>

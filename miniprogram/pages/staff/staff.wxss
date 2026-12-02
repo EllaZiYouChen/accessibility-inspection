@@ -1,0 +1,11 @@
+.staff-head { background: linear-gradient(135deg, #FFFFFF, #EAF4F1); }
+.badge { background: var(--primary-light); color: var(--primary); padding: 8rpx 20rpx; border-radius: 999rpx; font-size: 24rpx; }
+.stat-grid { display: flex; margin-top: 20rpx; }
+.stat-item { flex: 1; text-align: center; }
+.stat-num { font-size: 42rpx; font-weight: 800; color: var(--primary); }
+.stat-num.danger { color: var(--danger); }
+.stat-num.warning { color: var(--warning); }
+.stat-num.success { color: var(--success); }
+.ticket { padding: 26rpx; }
+.ticket-title { flex: 1; margin-right: 16rpx; }
+.suggestion { background: #F6FAF9; border-left: 6rpx solid var(--primary); padding: 14rpx 18rpx; border-radius: 8rpx; font-size: 26rpx; margin: 14rpx 0; }

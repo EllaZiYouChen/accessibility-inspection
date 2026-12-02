@@ -1,0 +1,4 @@
+{
+  "desc": "无障碍设施体检小程序 sitemap",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

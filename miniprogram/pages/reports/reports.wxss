@@ -1,0 +1,2 @@
+.issue-card { padding: 26rpx; }
+.input { background: #F6FAF9; border-radius: 14rpx; padding: 18rpx 20rpx; font-size: 28rpx; }

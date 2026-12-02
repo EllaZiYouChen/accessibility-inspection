@@ -1,0 +1,40 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/inspect/inspect",
+    "pages/result/result",
+    "pages/issues/issues",
+    "pages/detail/detail",
+    "pages/reports/reports",
+    "pages/staff/staff",
+    "pages/knowledge/knowledge"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#0B6B5B",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "无障碍设施体检",
+    "backgroundColor": "#F3F7F6",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": false
+  },
+  "tabBar": {
+    "color": "#6B7B78",
+    "selectedColor": "#0B6B5B",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "体检首页" },
+      { "pagePath": "pages/issues/issues", "text": "附近问题" },
+      { "pagePath": "pages/reports/reports", "text": "我的上报" },
+      { "pagePath": "pages/staff/staff", "text": "工作台" }
+    ]
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于在上传照片时标记无障碍问题所在位置，便于工作人员定位处理"
+    }
+  },
+  "requiredPrivateInfos": ["getLocation", "chooseLocation"],
+  "sitemapLocation": "sitemap.json",
+  "style": "v2"
+}

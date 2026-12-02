@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="seg">
+    <view class="seg-item {{mode === 'list' ? 'active' : ''}}" data-mode="list" bindtap="switchMode">列表</view>
+    <view class="seg-item {{mode === 'map' ? 'active' : ''}}" data-mode="map" bindtap="switchMode">地图</view>
+  </view>
+
+  <view class="filter-row">
+    <view wx:for="{{statusOptions}}" wx:key="value"
+          class="filter-chip {{statusFilter === item.value ? 'active' : ''}}"
+          data-value="{{item.value}}" bindtap="onFilter">{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{mode === 'map'}}" class="card map-card">
+    <map class="map" latitude="{{center.latitude}}" longitude="{{center.longitude}}"
+         scale="15" markers="{{markers}}" bindmarkertap="onMarkerTap"
+         show-location enable-zoom enable-scroll>
+    </map>
+    <view class="muted small map-tip">点击地图标记查看问题详情；同一地点的问题会聚合展示（演示数据为多条邻近标记）。</view>
+  </view>
+
+  <view wx:else>
+    <view class="row-between list-head">
+      <view class="bold">共 {{issues.length}} 个问题点</view>
+      <view class="muted small">按待处理优先排序</view>
+    </view>
+    <view wx:if="{{loading && issues.length === 0}}" class="empty small">正在加载…</view>
+    <view wx:if="{{!loading && issues.length === 0}}" class="empty">
+      <view class="empty-title">该筛选下暂无问题</view>
+      <view class="small">换个筛选条件，或去拍照体检发现第一个问题</view>
+    </view>
+
+    <view wx:for="{{issues}}" wx:key="id" class="card issue-card" data-id="{{item.id}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="bold issue-title">{{item.title}}</view>
+        <view class="tag tag-{{item.status}}">{{item.statusLabel}}</view>
+      </view>
+      <view class="row gap-sm wrap" style="margin:12rpx 0">
+        <view class="tag tag-{{item.severity}}">{{item.severityLabel}}</view>
+        <view class="tag tag-plain">{{item.obstacleType}}</view>
+        <view wx:if="{{item.distance}}" class="tag tag-plain">距您 {{item.distance}}</view>
+      </view>
+      <view class="muted small">📍 {{item.locationName || item.address || '未命名地点'}}</view>
+      <view class="row-between foot">
+        <view class="muted small">{{item.timeText}} · {{item.reporter}}</view>
+        <view class="muted small">👍 {{item.confirmCount}} 人遇到</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="fab" bindtap="goInspect">＋</view>
+</view>

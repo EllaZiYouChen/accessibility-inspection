@@ -1,0 +1,39 @@
+<view class="page">
+  <view class="seg">
+    <view class="seg-item {{tab === 'rules' ? 'active' : ''}}" data-tab="rules" bindtap="switchTab">规范条款（{{total}}）</view>
+    <view class="seg-item {{tab === 'obstacles' ? 'active' : ''}}" data-tab="obstacles" bindtap="switchTab">障碍物归类</view>
+  </view>
+
+  <view wx:if="{{tab === 'rules'}}">
+    <view class="muted small note">{{sourceNote}}</view>
+    <view wx:if="{{loading}}" class="empty small">正在加载知识库…</view>
+    <view wx:for="{{groups}}" wx:key="category" class="card">
+      <view class="card-title">{{item.category}}（{{item.rules.length}} 条）</view>
+      <view wx:for="{{item.rules}}" wx:for-item="rule" wx:key="id" class="rule" data-id="{{rule.id}}" bindtap="toggle">
+        <view class="row-between">
+          <view class="bold">{{rule.name}}</view>
+          <view class="tag tag-{{rule.severity}}">{{rule.severity === 'high' ? '高' : (rule.severity === 'medium' ? '中' : '低')}}</view>
+        </view>
+        <view class="muted small">{{rule.standard}}</view>
+        <view wx:if="{{expanded === rule.id}}" class="rule-detail">
+          <view class="metric"><view class="metric-label">观察要点</view><view class="metric-value">{{rule.observation}}</view></view>
+          <view class="metric"><view class="metric-label">判定阈值</view><view class="metric-value">{{rule.comparison === 'lte' ? '≤' : '≥'}} {{rule.threshold}} {{rule.unit}}</view></view>
+          <view class="metric"><view class="metric-label">依据</view><view class="metric-value">{{rule.source}}</view></view>
+          <view class="suggestion">整改建议：{{rule.suggestion}}</view>
+        </view>
+        <view class="muted small expand-tip">{{expanded === rule.id ? '收起 ▲' : '展开详情 ▼'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else>
+    <view wx:for="{{obstacles}}" wx:key="id" class="card obstacle">
+      <view class="row-between">
+        <view class="card-title" style="margin-bottom:6rpx">{{item.name}}</view>
+        <view class="tag tag-plain">{{item.domain}}</view>
+      </view>
+      <view class="small">{{item.definition}}</view>
+      <view class="muted small code">归类编码 {{item.id}}</view>
+    </view>
+  </view>
+</view>

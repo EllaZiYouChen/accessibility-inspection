@@ -1,0 +1,74 @@
+<view wx:if="{{inspection}}" class="page">
+  <view wx:if="{{offlineMode}}" class="muted small" style="padding:0 8rpx 14rpx">当前为离线演示模式：数据与识别结果保存在本机，可完整体验拍照体检、反馈与工单流转。</view>
+  <view class="card score-card">
+    <view class="row">
+      <view class="score-circle {{scoreLevel}}">
+        <view class="score-num">{{inspection.score}}</view>
+        <view class="score-unit">合规评分</view>
+      </view>
+      <view class="flex-1 score-info">
+        <view class="card-title">体检完成</view>
+        <view class="muted">{{inspection.summary}}</view>
+        <view class="muted small">识别引擎：{{visionMode || '加载中…'}} · 地点：{{inspection.locationName || '未标记'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">问题定位（在哪里拍的，就在哪里标出来）</view>
+    <view class="image-wrap">
+      <image wx:if="{{imageUrl}}" src="{{imageUrl}}" mode="widthFix" class="shot" />
+      <view wx:else class="shot-placeholder">演示图片（Mock 模式）</view>
+      <view wx:for="{{boxes}}" wx:key="style" class="detect-box {{item.cls}}" style="{{item.style}}">
+        <view class="box-label">{{item.label}}</view>
+      </view>
+    </view>
+    <view class="muted small">框选位置为视觉识别出的候选区域，现场复核后请以实测尺寸为准。</view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="card-title">隐患清单（{{inspection.issues.length}}）</view>
+      <view class="muted small">按规范比对</view>
+    </view>
+
+    <view wx:if="{{inspection.issues.length === 0}}" class="empty">
+      <view class="empty-title">未发现明显不达标项</view>
+      <view class="small">建议保持定期巡查</view>
+    </view>
+
+    <view wx:for="{{inspection.issues}}" wx:key="id" class="issue-item" data-id="{{item.id}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="bold">{{item.title}}</view>
+        <view class="tag tag-{{item.severity}}">{{item.severityLabel}}</view>
+      </view>
+      <view class="row gap-sm wrap" style="margin-top:10rpx">
+        <view class="tag tag-plain">{{item.category}}</view>
+        <view class="tag tag-plain">归类：{{item.obstacleType}}</view>
+        <view class="tag tag-plain">{{item.obstacleDomain}}</view>
+      </view>
+      <view class="metric">
+        <view class="metric-label">识别估算</view>
+        <view class="metric-value danger-text">{{item.measuredText}}</view>
+      </view>
+      <view class="metric">
+        <view class="metric-label">规范要求</view>
+        <view class="metric-value">{{item.standardLabel}}</view>
+      </view>
+      <view class="suggestion">整改建议：{{item.suggestion}}</view>
+      <view class="muted small">依据 {{item.source}} · 点击查看 / 反馈 ›</view>
+    </view>
+  </view>
+
+  <view class="row gap action-row">
+    <button class="btn btn-ghost flex-1" bindtap="goIssues">查看平台问题地图</button>
+    <button class="btn btn-primary flex-1" bindtap="confirmAll">确认并同步平台</button>
+  </view>
+  <button class="btn btn-outline btn-block re-btn" bindtap="reInspect">再体检一张</button>
+</view>
+
+<view wx:else class="empty">
+  <view class="empty-title">暂无体检结果</view>
+  <view class="small">请先上传平面图或现场照片</view>
+  <button class="btn btn-primary" style="margin-top:30rpx" bindtap="reInspect">去拍照体检</button>
+</view>
